@@ -8,6 +8,16 @@ config DECK_ACTIVE_MARKER
         identify a large number of rigid bodies, without the need of many
         reflective markers.
 
+config DECK_NOKOV_ACTIVE_MARKER
+    bool "Support the Nokov Active Marker deck"
+    default y
+    help
+        The Nokov Active Marker deck is used with the Nokov mocap system.
+        It carries 4 high-power IR LEDs driven by the deck firmware, which
+        emits the active-marker flash pattern of a single Nokov Tag ID
+        (1 - 170) so that a rigid body can be identified without the need
+        of reflective markers.
+
 config DECK_AI
     bool "Support the AI deck"
     select ENABLE_CPX

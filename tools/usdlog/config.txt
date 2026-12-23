@@ -22,4 +22,4 @@ ctrltarget.roll
 ctrltarget.pitch
 ctrltarget.yaw
 range.zrange
-on:activeMarkerModeChanged
+on:nokovModeChanged
