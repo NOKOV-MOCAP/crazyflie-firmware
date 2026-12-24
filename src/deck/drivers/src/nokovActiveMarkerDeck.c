@@ -39,8 +39,10 @@
  *   reg 0x10 (R,12B) - version string "NokovAMV1.0" (verified here)
  *
  * The deck keeps all of the above in RAM only; no deck UART (SAVE) is
- * required. The driver pushes the complete config once after boot and
- * pushes a register again whenever its CF parameter changes.
+ * required. The deck defaults match the CF parameter defaults, so each
+ * register is only pushed when its CF parameter differs from the last value
+ * sent (persisted non-default values are applied on the first loop after
+ * boot, changes within about one second, like the stock active marker driver).
  */
 
 #include "stm32fxxx.h"
@@ -101,32 +103,32 @@
 static bool isInit = false;
 static bool isVerified = false;
 
-// current* != requested* at startup to make sure the config is pushed to the deck
-static uint8_t currentTagId = 0xff;
-static uint8_t requestedTagId = TAG_ID_MIN;
-
-static uint16_t currentBrt = 0xffff;
-static uint8_t requestedBrt = BRIGHTNESS_DEFAULT;
-
 #define MODE_OFF 0
 #define MODE_PWM 1
 #define MODE_MODULATED 2
 #define MODE_NOKOV 3
 
-static uint8_t currentDeckMode = 0xff;   // sentinel: push requested mode after boot
+// current* starts at the deck's reset defaults so a default boot performs no
+// register writes; non-default persisted params are pushed in the first loop.
+static uint8_t currentTagId = TAG_ID_MIN;
+static uint8_t requestedTagId = TAG_ID_MIN;
+
+static uint16_t currentBrt = BRIGHTNESS_DEFAULT;
+static uint8_t requestedBrt = BRIGHTNESS_DEFAULT;
+
+static uint8_t currentDeckMode = MODE_NOKOV;
 static uint8_t requestedDeckMode = MODE_NOKOV;
 
-// Config pushed to the deck; current* sentinels force one push after boot
-static uint16_t currentFps = 0xffff;
+static uint16_t currentFps = FPS_DEFAULT;
 static uint8_t requestedFps = FPS_DEFAULT;
 
-static uint32_t currentModFreq = 0;
+static uint32_t currentModFreq = MOD_FREQ_DEFAULT;
 static uint32_t requestedModFreq = MOD_FREQ_DEFAULT;
 
-static uint16_t currentBurstUs = 0;
+static uint16_t currentBurstUs = BURST_US_DEFAULT;
 static uint16_t requestedBurstUs = BURST_US_DEFAULT;
 
-static uint16_t currentConstTimeout = 0xffff;
+static uint16_t currentConstTimeout = CONTIMEOUT_DEFAULT;
 static uint8_t requestedConstTimeout = CONTIMEOUT_DEFAULT;
 
 // The deck button and sensor data is polled when doPollDeckButtonSensor > 0. Used for production test.
@@ -145,8 +147,6 @@ static bool nokovDeckCanStart = false;
 
 
 #define VERSION_STRING_LEN 12
-#define VERSION_READ_ATTEMPTS 5
-#define VERSION_RETRY_DELAY_MS 50
 
 static char versionString[VERSION_STRING_LEN + 1];
 
@@ -169,17 +169,11 @@ static void nokovActiveMarkerDeckInit(DeckInfo *info) {
  * the test function after system init (avoids I2C bus conflicts with other
  * deck backends during init). */
 static bool readDeckVersion(void) {
-  for (int attempt = 0; attempt < VERSION_READ_ATTEMPTS; attempt++) {
-    memset(versionString, 0, VERSION_STRING_LEN + 1);
-    i2cOk = i2cdevReadReg8(I2C1_DEV, NOKOV_ACTIVE_MARKER_DECK_I2C_ADDRESS, MEM_ADR_VER, VERSION_STRING_LEN, (uint8_t*)versionString);
-    if (i2cOk && 0 == strcmp("NokovAMV1.0", versionString)) {
-      isVerified = true;
-      return true;
-    }
-
-    if (attempt + 1 < VERSION_READ_ATTEMPTS) {
-      vTaskDelay(M2T(VERSION_RETRY_DELAY_MS));
-    }
+  memset(versionString, 0, VERSION_STRING_LEN + 1);
+  i2cOk = i2cdevReadReg8(I2C1_DEV, NOKOV_ACTIVE_MARKER_DECK_I2C_ADDRESS, MEM_ADR_VER, VERSION_STRING_LEN, (uint8_t*)versionString);
+  if (i2cOk && 0 == strcmp("NokovAMV1.0", versionString)) {
+    isVerified = true;
+    return true;
   }
 
   isVerified = false;
@@ -243,7 +237,7 @@ static void handleBrightnessUpdate() {
 }
 
 /* The config registers are one-shot values (no LED output involved) and are
- * pushed once after boot and whenever the CF parameter changes. */
+ * pushed whenever the CF parameter differs from the last value sent. */
 static void handleFpsUpdate() {
   if (currentFps != requestedFps) {
     if (i2cdevWriteReg8(I2C1_DEV, NOKOV_ACTIVE_MARKER_DECK_I2C_ADDRESS, MEM_ADR_FPS, 1, &requestedFps)) {
@@ -298,17 +292,13 @@ static void handleModeUpdate() {
       return;
     }
 
-    uint8_t prevMode = currentDeckMode;
     currentDeckMode = requestedDeckMode;
 
     // Re-send the brightness when entering a brightness mode
     currentBrt = 0xffff;
 
-    // A sentinel (0xff) means this is the initial config push, not a real change
-    if (prevMode != 0xff) {
-      eventTrigger_nokovModeChanged_payload.mode = currentDeckMode;
-      eventTrigger(&eventTrigger_nokovModeChanged);
-    }
+    eventTrigger_nokovModeChanged_payload.mode = currentDeckMode;
+    eventTrigger(&eventTrigger_nokovModeChanged);
   }
 }
 
@@ -374,8 +364,8 @@ DECK_DRIVER(nokovDeckInfo);
  *
  * The deck is configured using the parameter sub system, for details on which
  * parameter to use, see below. Changed values are pushed to the deck over
- * I2C within about one second, and the full parameter set is pushed once
- * after boot.
+ * I2C within about one second. The deck's built-in defaults match the CF
+ * parameter defaults, so values matching the defaults are not rewritten.
  * Values survive a copter power cycle only when stored as persistent
  * parameters (cfclient "Persistent" column or cflib persistent_store),
  * otherwise they fall back to the defaults on power up.
