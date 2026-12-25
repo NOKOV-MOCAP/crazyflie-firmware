@@ -26,7 +26,7 @@
  *
  * Nokov fork of the Bitcraze Active Marker deck driver. A Nokov deck is
  * identified by ONE Tag ID (the per-arm marker IDs of the original deck are
- * not used). I2C register map (I2C1, addr 0x2E):
+ * not used). I2C register map (I2C1, addr 0x3B):
  *
  *   reg 0x00 (W, 4B) - per-LED brightness 0~255 (PWM / MODULATED mode only)
  *   reg 0x01 (W, 1B) - mode: 0 OFF / 1 PWM / 2 MODULATED / 3 NOKOV
