@@ -159,7 +159,7 @@ void powerDistribution(const control_t *control, motors_thrust_uncapped_t* motor
 
 bool powerDistributionCap(const motors_thrust_uncapped_t* motorThrustBatCompUncapped, motors_thrust_pwm_t* motorPwm)
 {
-  const int32_t maxAllowedThrust = UINT16_MAX;
+  const int32_t maxAllowedThrust = (int32_t)POWER_DISTRIBUTION_MAX_THROTTLE_RATIO;
   bool isCapped = false;
 
   // Find highest thrust

@@ -737,6 +737,11 @@ void motorsSetRatio(uint32_t id, uint16_t ithrust)
       }
     }
 
+    if (ratio > POWER_DISTRIBUTION_MAX_THROTTLE_RATIO)
+    {
+      ratio = POWER_DISTRIBUTION_MAX_THROTTLE_RATIO;
+    }
+
     motor_ratios[id] = ratio;
 
     if (motorMap[id]->drvType == BRUSHLESS)

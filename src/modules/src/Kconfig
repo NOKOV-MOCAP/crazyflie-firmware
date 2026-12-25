@@ -170,7 +170,7 @@ endchoice
 config MOTORS_ESC_PROTOCOL_DSHOT_BIDIRECTIONAL
   bool "Enable bi-directional DSHOT (RPM measurements)"
   depends on MOTORS_ESC_PROTOCOL_DSHOT
-  default y
+  default n
     help
         This requires 300 kHz DHOT PWM to work with Bluejay ESC FW.
 
