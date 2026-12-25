@@ -28,6 +28,9 @@
 
 #include "stabilizer_types.h"
 
+#define POWER_DISTRIBUTION_MAX_THROTTLE_PERCENT 70
+#define POWER_DISTRIBUTION_MAX_THROTTLE_RATIO \
+  ((uint32_t)UINT16_MAX * POWER_DISTRIBUTION_MAX_THROTTLE_PERCENT / 100)
 
 void powerDistributionInit(void);
 bool powerDistributionTest(void);
